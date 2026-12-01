@@ -26,28 +26,35 @@ import './index.css'
 const API_URL = 'https://api.frankfurter.dev/v1/'
 
 function App() {
-  const [currencies, setCurrencies] = useState([])
   const [amount, setAmount] = useState(100)
+  const [result, setResult] = useState('')
+
+  const [currencies, setCurrencies] = useState([])
   const [currencyFrom, setCurrencyFrom] = useState('USD')
   const [currencyTo, setCurrencyTo] = useState('AUD')
-  const [result, setResult] = useState(0)
+
   const [loading, setLoading] = useState(false)
-  const [err, setErr] = useState('err')
+  const [err, setErr] = useState('')
 
   async function convert() {
-    setLoading(true)
     setErr('')
+    if (currencyFrom === currencyTo) {
+      setResult(amount)
+      return
+    }
+    if (!amount || amount <= 0) {
+      setErr('Error amount not valid!')
+      return
+    }
     try {
-      if (currencyFrom === currencyTo) {
-        setResult(amount)
-        return
-      }
-      const res = await fetch(`${API_URL}latest?base=${currencyFrom}&symbols=${currencyTo}`)
+      setLoading(true)
+      const res = await fetch(
+        `${API_URL}latest?amount=${amount}&from=${currencyFrom}&to=${currencyTo}`,
+      )
       const data = await res.json()
-      const convertedAmount = (amount * data.rates[currencyTo]).toFixed(4)
-      setResult(convertedAmount)
+      setResult(data.rates[currencyTo])
     } catch {
-      setErr('something wrong')
+      setErr('Failed to convert currencies')
     } finally {
       setLoading(false)
     }
@@ -55,10 +62,14 @@ function App() {
 
   useEffect(() => {
     async function getCurrency() {
-      const resp = await fetch(`${API_URL}currencies`)
-      const data = await resp.json()
-      const allCurrencies = Object.keys(data)
-      setCurrencies(allCurrencies)
+      try {
+        const resp = await fetch(`${API_URL}currencies`)
+        const data = await resp.json()
+        const allCurrencies = Object.keys(data)
+        setCurrencies(allCurrencies)
+      } catch {
+        setErr('Failed get currencies')
+      }
     }
 
     if (!currencies.length) {
@@ -69,7 +80,7 @@ function App() {
   return (
     <div className="app">
       <h1>Currency Exchange Calculator</h1>
-
+      {err && <p className="error">{err}</p>}
       <div className="converter-container">
         <p className="error"></p>
 
@@ -109,8 +120,11 @@ function App() {
           Convert
         </button>
         {loading && <p className="loading">Converting...</p>}
-        {!loading && <p className="result">{result}</p>}
-        {err && <p className="error">{err}</p>}
+        {!loading && result && (
+          <p className="result">
+            {result} {currencyTo}
+          </p>
+        )}
       </div>
     </div>
   )
